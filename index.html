@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Proof Search Experiment · Proof reader</title>
+<style>
+:root{font:16px/1.45 'Atkinson Hyperlegible Next',system-ui,sans-serif;color:#ecf0f4;background:#12181b;color-scheme:dark}
+*{box-sizing:border-box}body{margin:0}main{max-width:1160px;margin:auto;padding:clamp(18px,4vw,52px)}
+h1{font-size:clamp(30px,5vw,54px);font-weight:600;letter-spacing:-.05em;margin:0} h2{font-size:19px;margin:0}
+header{border-bottom:1px solid #485257;padding-bottom:18px}header p{color:#b7c3c8;margin:6px 0 0}
+.controls,.play{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin:20px 0}
+label{font-size:14px;color:#c7d1d5}select,button{font:inherit;padding:7px 9px;border:1px solid #53616a;border-radius:5px;background:#223038;color:#f2f6f6}
+.controls label{display:grid;gap:4px}.status{color:#a6daca}.panel{background:#192227;border:1px solid #39484f;border-radius:8px;padding:16px;overflow:auto}
+#board{position:relative;min-width:590px;isolation:isolate}#lines{position:absolute;inset:0;z-index:-1}.tier{display:flex;justify-content:space-around;gap:5px;padding:12px 2px 22px}
+.node{display:grid;text-align:center;border:1px solid #70998f;background:#173633;min-width:75px;padding:5px 9px;border-radius:5px;color:#ddfff3}.node small{color:#9cc9bc}
+.node.rule{background:#223245;border-color:#829bb6;color:#e3edff}.node.rule small{color:#adc2de}.dim{visibility:hidden}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px;color:#d0dce2}input{accent-color:#83d1ba}
+summary{cursor:pointer}#facts{color:#bac8ce}
+</style>
+<main>
+<header><h1>Proof reader</h1><p>Replay the checked proof one attachment at a time.</p></header>
+<div class="controls">
+<label>Problem <select id="problem"></select></label>
+<label>Router <select id="mode"><option value="both">Bidirectional</option><option value="both_clock">Bidirectional + clock</option><option value="back">Backward</option><option value="back_clock">Backward + clock</option><option value="forward">Forward</option></select></label>
+<label>Attempt budget <select id="budget"><option>256</option><option>1024</option></select></label>
+<label style="display:block"><input type="checkbox" id="rename"> Rename variables</label>
+</div>
+<h2 id="goal"></h2><p class="status" id="status" aria-live="polite"></p>
+<div class="panel"><div id="board"></div></div>
+<div class="play" id="play"><label>Attachment <input id="step" type="range" min="1" value="1"></label><output id="progress"></output></div>
+<details open><summary>Lean proof term</summary><pre id="term"></pre></details>
+<details><summary>Available facts</summary><pre id="facts"></pre></details>
+</main>
+<script src="results/routes.js"></script>
+<script>
+const el = id => document.getElementById(id);
+for (const key of Object.keys(cases)) el('problem').add(new Option(key.replaceAll('_',' '),key));
+el('problem').value='cycle_101_positive';
+let nodes=[], layers=[];
+function draw(){
+  const board=el('board'), canvas=el('lines');
+  if(!canvas)return;
+  const n=Number(el('step').value), rect=board.getBoundingClientRect();
+  const dpr=window.devicePixelRatio||1;
+  canvas.style.width=rect.width+'px';canvas.style.height=rect.height+'px';
+  canvas.width=Math.ceil(rect.width*dpr);canvas.height=Math.ceil(rect.height*dpr);
+  const ctx=canvas.getContext('2d');ctx.scale(dpr,dpr);ctx.strokeStyle='#7792a0';ctx.lineWidth=1.5;
+  nodes.forEach((node,i)=>{
+    node.box.classList.toggle('dim',i>=n);
+    if(i>=n)return;
+    const b=node.box.getBoundingClientRect();
+    for(const [port,child] of node.children.entries()){
+      const a=child.box.getBoundingClientRect();
+      const x1=a.left-rect.left+a.width/2,y1=a.bottom-rect.top;
+      const x2=b.left-rect.left+(port+1)*b.width/(node.children.length+1),y2=b.top-rect.top;
+      ctx.beginPath();ctx.moveTo(x1,y1);ctx.bezierCurveTo(x1,(y1+y2)/2,x2,(y1+y2)/2,x2,y2);ctx.stroke();
+    }
+  });
+  el('progress').value=n+' / '+nodes.length;
+}
+function render(){
+  const c=cases[el('problem').value], data=c.arms[el('mode').value+'_'+el('budget').value];
+  const variable=i=>el('rename').checked?'v'+(c.size-i):'x'+i;
+  const atom=([p,x,y])=>(p?'Raw':'R')+' '+variable(x)+' '+variable(y);
+  el('goal').textContent='Goal  ·  '+atom(c.goal);
+  el('facts').textContent=c.facts.map((a,i)=>'h'+i+'  '+atom(a)).join('\n');
+  el('board').replaceChildren();nodes=[];layers=[];
+  el('status').textContent=(data.tree?'Lean accepted':'No certificate found')+'  ·  '+data.attempts+' attachment attempts';
+  el('play').style.display=data.tree?'flex':'none';
+  el('term').textContent=data.lean||'No proof term.';
+  if(!data.tree){el('board').textContent='This run produced no completed assembly.';return;}
+  const canvas=document.createElement('canvas');canvas.id='lines';el('board').append(canvas);
+  function visit([head,...args]){
+    const children=args.map(visit);
+    const a=children.length===0?c.facts[Number(head.slice(1))]:
+      [0,children[0].atom[1],children[children.length-1].atom[2]];
+    const level=children.length?1+Math.max(...children.map(k=>k.level)):0;
+    const box=document.createElement('div');box.className='node'+(children.length?' rule':'');
+    const caption=document.createElement('small');caption.textContent=head;
+    const output=document.createElement('span');output.textContent=atom(a);box.append(caption,output);
+    const node={children,atom:a,level,box};nodes.push(node);(layers[level]??=[]).push(box);return node;
+  }
+  visit(data.tree);
+  for(const boxes of layers){const row=document.createElement('div');row.className='tier';row.append(...boxes);el('board').append(row);}
+  el('step').max=nodes.length;el('step').value=nodes.length;draw();
+}
+for(const id of ['problem','mode','budget','rename'])el(id).addEventListener('change',render);
+el('step').addEventListener('input',draw);window.addEventListener('resize',draw);render();
+</script>
+</html>

@@ -1,0 +1,24 @@
+{
+  "problem": "Backward transitivity can repeatedly open an unconstrained middle term.",
+  "proposed_change": "Accumulate the distinct open witnesses after each backward move. Include this debt in the branch ceiling and in duplicate-state cost.",
+  "rationale": "A route that leaves a witness open for many steps may consume search budget without tightening the goal.",
+  "prediction_before_run": "The clock may help among distractors and can suppress a necessary long route.",
+  "prediction_source": "PROTOCOL.md at dabcac777b005e971ec478fe229137d0fa1954d3",
+  "evaluation_context": {
+    "policy": "Fixed bidirectional symbolic router",
+    "model": null,
+    "checker": "Lean 4.19.0",
+    "domain": "Two-rule directed reachability; four template families, six seeds each and reversed controls",
+    "horizon": 24,
+    "attempt_budgets": [256, 1024]
+  },
+  "observed": {
+    "extra_solves_at_256": [],
+    "lost_solves_at_256": ["cycle_101_positive", "cycle_103_positive", "cycle_105_positive"],
+    "lost_solves_at_1024": [],
+    "debt_ceiling_prunes_in_lost_runs_at_256": 0
+  },
+  "diagnosis_after_run": "Removing the ceiling's debt term while keeping debt in duplicate-state comparisons reproduced the three misses. Across positives, that intervention preserved the checked outcome and attempt count of the full clock at 256.",
+  "scope_of_inference": "A duplicate-state policy can delay a valid certificate under a finite work budget. Transfer to a different rule family, model, or learned optimizer is untested.",
+  "evidence": ["pilot.json", "diagnostics.json", "Certificates.lean"]
+}

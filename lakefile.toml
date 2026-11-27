@@ -1,0 +1,7 @@
+name = "ProofSearchExperiment"
+version = "0.1.0"
+
+[[require]]
+name = "aesop"
+git = "https://github.com/leanprover-community/aesop"
+rev = "5d50b08dedd7d69b3d9b3176e0d58a23af228884"
