@@ -2,7 +2,9 @@
 
 Can a mathematical node expose a useful socket before a proof is complete? This desktop experiment tries it on a directed relation. A transitivity node offers two sockets, `R x ?m` and `R ?m z`. Filling the first binds the same middle term in the second. The router chooses which attachments to try. Lean checks the assembled term.
 
-**First result:** ordinary bidirectional search proved all 24 positive problems within 256 attachment attempts. Charging open witnesses reduced coverage to 21/24. A diagnostic reproduced all three losses with the clock cutoff disabled. The extra cost had changed which partial routes the searcher kept.
+**Follow-up:** Neon identified stale queue entries that consumed the attempt budget. Repairing the scheduler restored **24/24**. On the new three-premise corpus, pairwise overlap chose the right lemma first **4/32** times and joint overlap chose it **32/32** times. A direct indexed join used fewer intersections to find the proof. [Clock audit and competing lemmas](FOLLOWUP.md)
+
+**Original pilot:** ordinary bidirectional search proved all 24 positive problems within 256 attachment attempts. Charging open witnesses reduced coverage to 21/24. A diagnostic reproduced all three losses with the clock cutoff disabled. The extra cost had changed which partial routes the searcher kept.
 
 Open **[index.html](index.html)** from a downloaded checkout to replay the proofs as connected nodes. It works offline. Select a graph, change the router or its budget, and scrub through the completed proof. The default case is one where the clock lost. The viewer replays certificates, so the attachment slider counts proof nodes. The status line counts all search attempts, including unsuccessful ones.
 

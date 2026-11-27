@@ -61,20 +61,34 @@ def signature(goals):
     return tuple((p, canon(x), canon(y)) for p, x, y in goals)
 
 
-def search(problem, mode, budget, horizon=24, *, apply_debt_ceiling=True):
+def pilot_search(problem, mode, budget, horizon=24, *, apply_debt_ceiling=True):
+    """Reproduce the archived scheduler, including charged stale pops."""
+    return search(problem, mode, budget, horizon, legacy_queue=True, rank_debt=False,
+                  dominance_debt=mode.endswith("_clock"),
+                  apply_debt_ceiling=apply_debt_ceiling)
+
+
+def search(problem, mode, budget, horizon=24, *, legacy_queue=False,
+           rank_debt=None, dominance_debt=None, apply_debt_ceiling=True):
     forward = mode in ("forward", "both", "both_clock")
     backward = mode != "forward"
     clock = mode.endswith("_clock")
+    if rank_debt is None:
+        rank_debt = clock
+    if dominance_debt is None:
+        dominance_debt = clock and apply_debt_ceiling
     facts = {}
     agenda = deque()
     fact_index = defaultdict(list)
-    wait_index = defaultdict(list)
+    wait_index = defaultdict(dict)
     frontier = []
     serial = count()
     best = {}
     answer = None
     stats = dict(attempts=0, forward_attempts=0, backward_attempts=0,
-                 clock_prunes=0, size_prunes=0, derived=0, meets=0)
+                 clock_prunes=0, size_prunes=0, derived=0, meets=0,
+                 heap_pops=0, stale_pops=0, live_backward=0, stale_wakeups=0,
+                 wait_removed=0, reopens=0)
 
     def insert(atom, term, initial=False):
         nonlocal answer
@@ -94,7 +108,9 @@ def search(problem, mode, budget, horizon=24, *, apply_debt_ceiling=True):
         if not initial:
             stats["derived"] += 1
             for key in ((p, x, y), (p, x, None), (p, None, y), (p, None, None)):
-                for state in wait_index[key]:
+                for state in wait_index[key].values():
+                    if best[signature(state.goals)] is not state:
+                        stats["stale_wakeups"] += 1
                     queue_move(state, atom, term)
         if forward:
             if p == 1:
@@ -113,7 +129,8 @@ def search(problem, mode, budget, horizon=24, *, apply_debt_ceiling=True):
 
     def queue_move(state, action, term=None):
         # Prefer short partial terms, then an available discharge over opening a rule.
-        priority = (state.steps + len(state.goals), int(term is None))
+        priority = (state.steps + len(state.goals) + (state.debt if rank_debt else 0),
+                    int(term is None))
         heappush(frontier, (priority, next(serial), state, action, term))
 
     def expose(state):
@@ -121,15 +138,21 @@ def search(problem, mode, budget, horizon=24, *, apply_debt_ceiling=True):
         if not state.goals:
             answer = finish(state.prefix)
             return
-        # A single scalar dominance cost suffices: this is all the path budget uses.
+        # Duplicate selection is separate from queue rank and accounting.
         key = signature(state.goals)
-        cost = state.steps + (state.debt if clock else 0)
-        if best.get(key, float("inf")) <= cost:
-            return
-        best[key] = cost
+        old = best.get(key)
+        if old is not None:
+            old_cost = old.steps + (old.debt if dominance_debt else 0)
+            if old_cost <= state.steps + (state.debt if dominance_debt else 0):
+                return
+            stats["reopens"] += 1
+            if forward and not legacy_queue:
+                del wait_index[key_for(old.goals[0])][id(old)]
+                stats["wait_removed"] += 1
+        best[key] = state
         lookup = key_for(state.goals[0])
         if forward:
-            wait_index[lookup].append(state)
+            wait_index[lookup][id(state)] = state
         for atom in fact_index[lookup]:
             queue_move(state, atom, facts[atom])
         if state.goals[0][0] == 0:
@@ -143,15 +166,22 @@ def search(problem, mode, budget, horizon=24, *, apply_debt_ceiling=True):
 
     while answer is None and stats["attempts"] < budget and (frontier or agenda):
         turn = stats["attempts"]
-        stats["attempts"] += 1
         if agenda and (not frontier or turn % 2 == 1):
+            stats["attempts"] += 1
             stats["forward_attempts"] += 1
             insert(*agenda.popleft())
             continue
-        stats["backward_attempts"] += 1
         _, _, state, action, term = heappop(frontier)
-        if best[signature(state.goals)] < state.steps + (state.debt if clock else 0):
+        stats["heap_pops"] += 1
+        if best[signature(state.goals)] is not state:
+            stats["stale_pops"] += 1
+            if legacy_queue:
+                stats["attempts"] += 1
+                stats["backward_attempts"] += 1
             continue
+        stats["attempts"] += 1
+        stats["backward_attempts"] += 1
+        stats["live_backward"] += 1
         fresh = state.fresh
         if term is not None:
             goals = attach(state.goals, action)

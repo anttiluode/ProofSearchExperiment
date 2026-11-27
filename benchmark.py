@@ -8,7 +8,7 @@ import subprocess
 import time
 
 from corpus import FAMILIES, generate, reachable
-from router import search
+from router import pilot_search as search
 
 MODES = ("back", "back_clock", "forward", "both", "both_clock")
 BUDGETS = (256, 1024)

@@ -10,15 +10,37 @@
     "checker": "Lean 4.19.0",
     "domain": "Two-rule directed reachability; four template families, six seeds each and reversed controls",
     "horizon": 24,
-    "attempt_budgets": [256, 1024]
+    "attempt_budgets": [
+      256,
+      1024
+    ]
   },
   "observed": {
     "extra_solves_at_256": [],
-    "lost_solves_at_256": ["cycle_101_positive", "cycle_103_positive", "cycle_105_positive"],
+    "lost_solves_at_256": [
+      "cycle_101_positive",
+      "cycle_103_positive",
+      "cycle_105_positive"
+    ],
     "lost_solves_at_1024": [],
     "debt_ceiling_prunes_in_lost_runs_at_256": 0
   },
   "diagnosis_after_run": "Removing the ceiling's debt term while keeping debt in duplicate-state comparisons reproduced the three misses. Across positives, that intervention preserved the checked outcome and attempt count of the full clock at 256.",
   "scope_of_inference": "A duplicate-state policy can delay a valid certificate under a finite work budget. Transfer to a different rule family, model, or learned optimizer is untested.",
-  "evidence": ["pilot.json", "diagnostics.json", "Certificates.lean"]
+  "evidence": [
+    "pilot.json",
+    "diagnostics.json",
+    "Certificates.lean"
+  ],
+  "followup": {
+    "protocol": "../FOLLOWUP_PROTOCOL.md",
+    "correction": "The pilot omitted debt from heap priority. Its cost-based reopens left stale waiters and charged stale heap pops. The original duplicate-cost intervention did not isolate how those reopens consumed attempts.",
+    "test": "Retain the original heap ordering and duplicate policy while removing superseded subscriptions and alternating on live attempts.",
+    "observed": "All three losses recovered. Simply subtracting the stale pops from the original proof trace recovers only seed 103 at 256.",
+    "priority_only": "With live accounting, fixed shortest-proof dominance and no debt cutoff, adding debt only to the priority kept coverage at 24/24 and reduced total attempts from 1656 to 1276.",
+    "evidence": [
+      "queue_audit.json",
+      "../FOLLOWUP.md"
+    ]
+  }
 }

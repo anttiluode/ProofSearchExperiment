@@ -21,7 +21,7 @@ summary{cursor:pointer}#facts{color:#bac8ce}
 <header><h1>Proof reader</h1><p>Replay the checked proof one attachment at a time.</p></header>
 <div class="controls">
 <label>Problem <select id="problem"></select></label>
-<label>Router <select id="mode"><option value="both">Bidirectional</option><option value="both_clock">Bidirectional + clock</option><option value="back">Backward</option><option value="back_clock">Backward + clock</option><option value="forward">Forward</option></select></label>
+<label>Router <select id="mode"><option value="both">Pilot · bidirectional</option><option value="both_clock">Pilot · bidirectional + clock</option><option value="back">Backward</option><option value="back_clock">Backward + clock</option><option value="forward">Forward</option></select></label>
 <label>Attempt budget <select id="budget"><option>256</option><option>1024</option></select></label>
 <label style="display:block"><input type="checkbox" id="rename"> Rename variables</label>
 </div>
@@ -36,6 +36,9 @@ summary{cursor:pointer}#facts{color:#bac8ce}
 const el = id => document.getElementById(id);
 for (const key of Object.keys(cases)) el('problem').add(new Option(key.replaceAll('_',' '),key));
 el('problem').value='cycle_101_positive';
+for (const [key, label] of [['clean_plain','Live budget · bidirectional'],['rank_only','Live budget · debt priority only'],['clean_full','Live budget · full clock']]) {
+  if (cases[el('problem').value].arms[key+'_256']) el('mode').add(new Option(label,key));
+}
 let nodes=[], layers=[];
 function draw(){
   const board=el('board'), canvas=el('lines');

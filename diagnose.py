@@ -5,7 +5,7 @@ from pathlib import Path
 
 from benchmark import PRELUDE, lean, statement
 from corpus import FAMILIES, generate, reachable
-from router import Term, search
+from router import Term, pilot_search as search
 
 
 def bfs(problem):
